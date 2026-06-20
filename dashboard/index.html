@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>OrbitSense — Blast Radius Dashboard</title>
+  <meta name="description" content="Intelligent blast radius and impact analysis powered by GitLab Orbit's knowledge graph. Visualize the downstream impact of your code changes.">
+  
+  <!-- Favicon -->
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎯</text></svg>">
+  
+  <!-- Styles -->
+  <link rel="stylesheet" href="index.css">
+  
+  <!-- D3.js -->
+  <script src="https://d3js.org/d3.v7.min.js"></script>
+</head>
+<body>
+
+<div class="app-container">
+  <!-- ═══ HEADER ═══ -->
+  <header class="app-header animate-fade-in" id="app-header">
+    <div class="header-brand">
+      <div class="header-logo">🎯</div>
+      <div>
+        <h1 class="header-title">OrbitSense</h1>
+        <p class="header-subtitle">Blast Radius & Impact Analysis</p>
+      </div>
+    </div>
+    <div class="header-actions">
+      <button class="btn btn-secondary" id="btn-refresh" title="Refresh Analysis">
+        🔄 Refresh
+      </button>
+      <button class="btn btn-primary" id="btn-analyze" title="Run Analysis">
+        ⚡ Analyze MR
+      </button>
+    </div>
+  </header>
+
+  <!-- ═══ STATS GRID ═══ -->
+  <section class="stats-grid" id="stats-grid">
+    <div class="stat-card animate-slide-up delay-1" id="stat-risk">
+      <div class="stat-icon">🎯</div>
+      <div class="stat-value" id="stat-risk-value">—</div>
+      <div class="stat-label">Risk Level</div>
+      <span class="stat-change neutral" id="stat-risk-badge">Awaiting analysis</span>
+    </div>
+    <div class="stat-card animate-slide-up delay-2" id="stat-dependents">
+      <div class="stat-icon">🔗</div>
+      <div class="stat-value" id="stat-dependents-value">0</div>
+      <div class="stat-label">Downstream Dependents</div>
+      <span class="stat-change neutral">via Orbit graph</span>
+    </div>
+    <div class="stat-card animate-slide-up delay-3" id="stat-services">
+      <div class="stat-icon">🏗️</div>
+      <div class="stat-value" id="stat-services-value">0</div>
+      <div class="stat-label">Affected Services</div>
+      <span class="stat-change neutral">cross-project</span>
+    </div>
+    <div class="stat-card animate-slide-up delay-4" id="stat-coverage">
+      <div class="stat-icon">🧪</div>
+      <div class="stat-value" id="stat-coverage-value">—%</div>
+      <div class="stat-label">Test Coverage</div>
+      <span class="stat-change neutral">of changed entities</span>
+    </div>
+    <div class="stat-card animate-slide-up delay-5" id="stat-security">
+      <div class="stat-icon">🔒</div>
+      <div class="stat-value" id="stat-security-value">0</div>
+      <div class="stat-label">Security Paths</div>
+      <span class="stat-change neutral">sensitive areas</span>
+    </div>
+    <div class="stat-card animate-slide-up delay-6" id="stat-score">
+      <div class="stat-icon">📊</div>
+      <div class="stat-value" id="stat-score-value">0.00</div>
+      <div class="stat-label">Risk Score</div>
+      <span class="stat-change neutral">weighted</span>
+    </div>
+  </section>
+
+  <!-- ═══ MAIN LAYOUT ═══ -->
+  <div class="main-layout">
+    <!-- Graph Panel -->
+    <section class="graph-container animate-scale-in delay-3" id="graph-panel">
+      <div class="graph-header">
+        <h2 class="graph-title">🗺️ Dependency Graph</h2>
+        <div class="graph-controls">
+          <button class="btn btn-secondary btn-icon" id="btn-zoom-in" title="Zoom In">+</button>
+          <button class="btn btn-secondary btn-icon" id="btn-zoom-out" title="Zoom Out">−</button>
+          <button class="btn btn-secondary btn-icon" id="btn-zoom-reset" title="Reset View">⊙</button>
+        </div>
+      </div>
+      <div id="graph-canvas"></div>
+      <div class="legend">
+        <div class="legend-item"><div class="legend-dot changed"></div> Changed</div>
+        <div class="legend-item"><div class="legend-dot security"></div> Security</div>
+        <div class="legend-item"><div class="legend-dot direct"></div> Direct Dep</div>
+        <div class="legend-item"><div class="legend-dot transitive"></div> Transitive</div>
+        <div class="legend-item"><div class="legend-dot test"></div> Test</div>
+      </div>
+    </section>
+
+    <!-- Sidebar -->
+    <aside class="sidebar">
+      <!-- Risk Score Meter -->
+      <div class="card animate-slide-up delay-4" id="risk-meter-card">
+        <div class="card-header">
+          <h3 class="card-title">📈 Risk Assessment</h3>
+          <span class="risk-badge low" id="risk-badge-main">LOW</span>
+        </div>
+        <div class="risk-meter">
+          <div class="risk-meter-ring">
+            <svg viewBox="0 0 160 160">
+              <circle class="risk-meter-bg" cx="80" cy="80" r="65"></circle>
+              <circle class="risk-meter-fill low" id="risk-meter-arc" cx="80" cy="80" r="65"
+                stroke-dasharray="408.4" stroke-dashoffset="408.4"></circle>
+            </svg>
+            <div class="risk-meter-value" id="risk-meter-value">0.00</div>
+          </div>
+          <div class="risk-meter-label">Weighted Risk Score</div>
+        </div>
+      </div>
+
+      <!-- Factor Breakdown -->
+      <div class="card animate-slide-up delay-5" id="factors-card">
+        <div class="card-header">
+          <h3 class="card-title">⚖️ Factor Breakdown</h3>
+        </div>
+        <div class="factor-list" id="factor-list">
+          <!-- Populated by JS -->
+        </div>
+      </div>
+
+      <!-- Findings -->
+      <div class="card animate-slide-up delay-5" id="findings-card">
+        <div class="card-header">
+          <h3 class="card-title">🔍 Findings</h3>
+        </div>
+        <div class="findings-list" id="findings-list">
+          <!-- Populated by JS -->
+        </div>
+      </div>
+
+      <!-- Recommendations -->
+      <div class="card animate-slide-up delay-6" id="recommendations-card">
+        <div class="card-header">
+          <h3 class="card-title">💡 Recommendations</h3>
+        </div>
+        <div class="recommendation-list" id="recommendation-list">
+          <!-- Populated by JS -->
+        </div>
+      </div>
+    </aside>
+  </div>
+
+  <!-- ═══ FOOTER ═══ -->
+  <footer class="app-footer">
+    <p class="footer-text">
+      🎯 <strong>OrbitSense</strong> — Intelligent blast radius analysis powered by 
+      <a href="https://gitlab.com/gitlab-org/orbit/knowledge-graph" target="_blank" rel="noopener">GitLab Orbit</a>
+    </p>
+    <div class="footer-badges">
+      <span class="footer-badge">⚡ GitLab Duo Agent Platform</span>
+      <span class="footer-badge">🌐 Orbit Knowledge Graph</span>
+      <span class="footer-badge">🏆 GitLab Transcend Hackathon</span>
+    </div>
+  </footer>
+</div>
+
+<!-- Tooltip -->
+<div class="tooltip" id="graph-tooltip">
+  <div class="tooltip-title" id="tooltip-title"></div>
+  <div class="tooltip-meta" id="tooltip-meta"></div>
+</div>
+
+<!-- App Logic -->
+<script src="app.js"></script>
+
+</body>
+</html>

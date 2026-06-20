@@ -1,0 +1,376 @@
+# OrbitSense — Blast Radius & Impact Analysis Flow
+# GitLab Duo Agent Platform — Flow Registry v1
+# https://docs.gitlab.com/user/duo_agent_platform/flows/
+
+version: v1
+
+metadata:
+  name: orbitsense-blast-radius
+  display_name: "OrbitSense — Blast Radius Analyzer"
+  description: >
+    Automatically analyzes Merge Requests to determine the blast radius of code changes
+    using GitLab Orbit's knowledge graph. Maps downstream dependencies, identifies
+    affected services, flags security-sensitive paths, and provides AI-powered risk assessment.
+  version: "1.0.0"
+  author: "OrbitSense Team"
+  license: MIT
+  tags:
+    - orbit
+    - blast-radius
+    - impact-analysis
+    - code-review
+    - security
+  icon: "🎯"
+
+# ──────────────────────────────────────────────
+# Triggers — When does this flow execute?
+# ──────────────────────────────────────────────
+triggers:
+  - type: assign_reviewer
+    description: >
+      Triggered when the OrbitSense service account is assigned as a reviewer
+      on a Merge Request. This is the primary activation method.
+
+  - type: mention
+    description: >
+      Triggered when a user mentions @orbitsense in an MR comment.
+      Useful for on-demand re-analysis after changes.
+
+# ──────────────────────────────────────────────
+# Environment — Execution context
+# ──────────────────────────────────────────────
+environment:
+  runner_tags:
+    - gitlab-org
+  variables:
+    ORBIT_MAX_DEPTH: "3"
+    RISK_THRESHOLD_HIGH: "10"
+    RISK_THRESHOLD_MEDIUM: "3"
+
+# ──────────────────────────────────────────────
+# Components — The agents that do the work
+# ──────────────────────────────────────────────
+components:
+
+  # Step 1: Parse the MR diff to extract changed code entities
+  - name: diff_parser
+    type: AgentComponent
+    prompt_id: parse_mr_diff_prompt
+    description: "Extracts changed files, functions, classes, and methods from the MR diff"
+    inputs:
+      - from: "context:project_id"
+        as: "project_id"
+      - from: "context:merge_request_iid"
+        as: "mr_iid"
+      - from: "context:goal"
+        as: "goal"
+    tools:
+      - gitlab_api
+      - orbit_query
+    outputs:
+      - name: changed_entities
+        description: "List of changed code entities with their types and locations"
+
+  # Step 2: Query Orbit knowledge graph for blast radius
+  - name: blast_radius_analyzer
+    type: AgentComponent
+    prompt_id: orbit_blast_radius_prompt
+    description: "Traverses the Orbit knowledge graph to map all downstream dependents"
+    inputs:
+      - from: "diff_parser:changed_entities"
+        as: "changed_entities"
+      - from: "context:project_id"
+        as: "project_id"
+    tools:
+      - orbit_query
+      - orbit_schema
+    outputs:
+      - name: dependency_graph
+        description: "Complete dependency graph of affected code paths"
+      - name: affected_services
+        description: "List of affected downstream services"
+      - name: test_coverage_map
+        description: "Test files covering changed code"
+
+  # Step 3: Analyze impact and compute risk score
+  - name: impact_analyzer
+    type: AgentComponent
+    prompt_id: impact_analysis_prompt
+    description: "Synthesizes graph data into a structured risk assessment"
+    inputs:
+      - from: "blast_radius_analyzer:dependency_graph"
+        as: "dependency_graph"
+      - from: "blast_radius_analyzer:affected_services"
+        as: "affected_services"
+      - from: "blast_radius_analyzer:test_coverage_map"
+        as: "test_coverage_map"
+      - from: "diff_parser:changed_entities"
+        as: "changed_entities"
+    outputs:
+      - name: risk_level
+        description: "Overall risk level: HIGH, MEDIUM, or LOW"
+      - name: impact_summary
+        description: "Structured impact analysis results"
+      - name: recommendations
+        description: "Actionable recommendations for the developer"
+
+  # Step 4: Generate and post the report
+  - name: report_generator
+    type: AgentComponent
+    prompt_id: report_generator_prompt
+    description: "Formats the analysis into a rich MR comment with Mermaid diagrams"
+    inputs:
+      - from: "impact_analyzer:risk_level"
+        as: "risk_level"
+      - from: "impact_analyzer:impact_summary"
+        as: "impact_summary"
+      - from: "impact_analyzer:recommendations"
+        as: "recommendations"
+      - from: "blast_radius_analyzer:dependency_graph"
+        as: "dependency_graph"
+      - from: "context:project_id"
+        as: "project_id"
+      - from: "context:merge_request_iid"
+        as: "mr_iid"
+    tools:
+      - gitlab_api
+    outputs:
+      - name: report_posted
+        description: "Confirmation that the report was posted to the MR"
+
+# ──────────────────────────────────────────────
+# Prompts — Instructions for each component
+# ──────────────────────────────────────────────
+prompts:
+
+  - id: parse_mr_diff_prompt
+    content: |
+      You are the Diff Parser agent for OrbitSense.
+
+      Your task is to analyze the Merge Request diff and extract all changed code entities.
+
+      ## Instructions
+      1. Use the GitLab API to fetch the MR diff for project {{project_id}}, MR !{{mr_iid}}
+      2. Parse each changed file to identify:
+         - Modified/added/deleted functions and methods
+         - Modified/added/deleted classes
+         - Changed import statements
+         - Modified configuration files
+      3. For each entity, record:
+         - Entity name (e.g., function name, class name)
+         - Entity type (function, class, method, import, config)
+         - File path
+         - Change type (modified, added, deleted)
+         - Line range of changes
+
+      ## Output Format
+      Return a structured JSON list of changed entities:
+      ```json
+      {
+        "changed_entities": [
+          {
+            "name": "authenticate_user",
+            "type": "function",
+            "file_path": "src/auth/handler.py",
+            "change_type": "modified",
+            "lines": {"start": 45, "end": 72}
+          }
+        ],
+        "summary": {
+          "total_files": 5,
+          "total_entities": 12,
+          "change_types": {"modified": 8, "added": 3, "deleted": 1}
+        }
+      }
+      ```
+
+  - id: orbit_blast_radius_prompt
+    content: |
+      You are the Blast Radius Analyzer agent for OrbitSense.
+
+      Your task is to use GitLab Orbit's knowledge graph to determine the blast radius
+      of code changes.
+
+      ## Changed Entities
+      {{changed_entities}}
+
+      ## Instructions
+      1. For each changed entity, query the Orbit knowledge graph to find:
+         a. **Direct callers** (depth 1): Who directly calls/imports this entity?
+         b. **Transitive callers** (depth 2-3): Who calls the direct callers?
+         c. **Cross-project references**: Are there other projects that depend on this code?
+         d. **Test associations**: Which test files cover this entity?
+
+      2. Use the following Orbit query patterns:
+
+         ### Find callers of a function
+         ```json
+         {
+           "query_type": "traversal",
+           "start_node": {"type": "Definition", "filters": {"name": "<entity_name>", "file_path": "<file_path>"}},
+           "traversal": {"direction": "incoming", "relationship_types": ["CALLS", "IMPORTS"], "max_depth": 3},
+           "return_fields": ["name", "file_path", "type", "project"]
+         }
+         ```
+
+         ### Find file dependencies
+         ```json
+         {
+           "query_type": "neighbors",
+           "start_node": {"type": "File", "filters": {"path": "<file_path>"}},
+           "relationship_types": ["IMPORTED_BY", "DEPENDS_ON"],
+           "return_fields": ["path", "project", "type"]
+         }
+         ```
+
+         ### Find test coverage
+         ```json
+         {
+           "query_type": "traversal",
+           "start_node": {"type": "Definition", "filters": {"name": "<entity_name>"}},
+           "traversal": {"direction": "incoming", "relationship_types": ["TESTS", "CALLS"], "max_depth": 2},
+           "filters": {"type": "File", "path_pattern": "*test*"},
+           "return_fields": ["path", "name"]
+         }
+         ```
+
+      3. Classify each affected path by domain:
+         - 🔒 Security (auth, crypto, session, token, permission)
+         - 💳 Payment (billing, payment, subscription, charge)
+         - 🗄️ Data (database, migration, model, schema)
+         - 🌐 API (endpoint, route, controller, handler)
+         - 🧪 Test (test, spec, fixture)
+
+      ## Output
+      Return structured data with the complete dependency graph, affected services, and test coverage map.
+
+  - id: impact_analysis_prompt
+    content: |
+      You are the Impact Analysis agent for OrbitSense.
+
+      Your task is to synthesize the blast radius data into a risk assessment.
+
+      ## Input Data
+      - Dependency Graph: {{dependency_graph}}
+      - Affected Services: {{affected_services}}
+      - Test Coverage Map: {{test_coverage_map}}
+      - Changed Entities: {{changed_entities}}
+
+      ## Risk Scoring Algorithm
+
+      Calculate the risk score based on:
+
+      | Factor | Weight | Scoring |
+      |--------|--------|---------|
+      | Downstream dependents | 30% | 0-2: LOW, 3-9: MEDIUM, 10+: HIGH |
+      | Security sensitivity | 25% | Any security path: +HIGH |
+      | Test coverage | 20% | >80%: LOW, 50-80%: MEDIUM, <50%: HIGH |
+      | Cross-service impact | 15% | Same service: LOW, 2-3: MEDIUM, 4+: HIGH |
+      | Change complexity | 10% | Lines changed < 50: LOW, 50-200: MEDIUM, 200+: HIGH |
+
+      ## Final Risk Level
+      - 🔴 **HIGH**: Weighted score ≥ 0.7 OR any security-critical path affected
+      - 🟡 **MEDIUM**: Weighted score 0.4 - 0.69
+      - 🟢 **LOW**: Weighted score < 0.4
+
+      ## Output
+      Return:
+      1. `risk_level`: HIGH, MEDIUM, or LOW
+      2. `impact_summary`: Detailed breakdown with scores per factor
+      3. `recommendations`: Actionable suggestions (e.g., "Add tests for X", "Review security impact on Y")
+
+  - id: report_generator_prompt
+    content: |
+      You are the Report Generator agent for OrbitSense.
+
+      Your task is to create a beautifully formatted MR comment with the impact analysis results.
+
+      ## Input Data
+      - Risk Level: {{risk_level}}
+      - Impact Summary: {{impact_summary}}
+      - Recommendations: {{recommendations}}
+      - Dependency Graph: {{dependency_graph}}
+
+      ## Report Template
+
+      Generate a Markdown comment with this structure:
+
+      ```markdown
+      ## 🎯 OrbitSense — Blast Radius Analysis
+
+      ### Risk Level: [🔴 HIGH / 🟡 MEDIUM / 🟢 LOW]
+
+      > **Summary**: [One-line summary of the impact]
+
+      ---
+
+      ### 📊 Impact Metrics
+
+      | Metric | Value |
+      |--------|-------|
+      | Files Changed | X |
+      | Downstream Dependents | Y |
+      | Affected Services | Z |
+      | Test Coverage | N% |
+      | Security Paths | [Yes/No] |
+
+      ---
+
+      ### 🗺️ Dependency Graph
+
+      ```mermaid
+      graph TD
+        A[Changed: file.py] --> B[Caller 1]
+        A --> C[Caller 2]
+        B --> D[Service X]
+        C --> E[Service Y]
+        style A fill:#ff6b6b
+        style D fill:#ffd93d
+        style E fill:#ffd93d
+      ```
+
+      ---
+
+      ### 🔍 Detailed Findings
+
+      #### Affected Services
+      - Service A: [impact description]
+      - Service B: [impact description]
+
+      #### Security-Sensitive Paths
+      - [List any security-critical code paths affected]
+
+      #### Test Coverage Gaps
+      - [List entities missing test coverage]
+
+      ---
+
+      ### 💡 Recommendations
+
+      1. [Recommendation 1]
+      2. [Recommendation 2]
+      3. [Recommendation 3]
+
+      ---
+
+      *Powered by [OrbitSense](https://gitlab.com/orbit-sense) — Built with GitLab Orbit 🚀*
+      ```
+
+      ## Instructions
+      1. Fill in the template with actual data from the analysis
+      2. Generate an accurate Mermaid dependency diagram
+      3. Post the comment to the MR using the GitLab API:
+         `POST /api/v4/projects/{{project_id}}/merge_requests/{{mr_iid}}/notes`
+      4. Confirm the comment was posted successfully
+
+# ──────────────────────────────────────────────
+# Flow orchestration — Execution order
+# ──────────────────────────────────────────────
+flow:
+  - step: diff_parser
+  - step: blast_radius_analyzer
+    depends_on: [diff_parser]
+  - step: impact_analyzer
+    depends_on: [blast_radius_analyzer]
+  - step: report_generator
+    depends_on: [impact_analyzer]

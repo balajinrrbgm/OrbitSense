@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>OrbitSense - Pitch Deck</title>
+    <!-- Reveal.js CSS -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/reveal.js/4.3.1/reset.min.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/reveal.js/4.3.1/reveal.min.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/reveal.js/4.3.1/theme/night.min.css" id="theme">
+    <style>
+        .reveal h1, .reveal h2, .reveal h3 {
+            color: #ffb86c;
+            text-transform: none;
+        }
+        .reveal .slide-background {
+            background-color: #1e1e2e;
+        }
+        .highlight {
+            color: #ff79c6;
+        }
+        .table-slide table {
+            margin: auto;
+            border-collapse: collapse;
+            font-size: 0.8em;
+        }
+        .table-slide th, .table-slide td {
+            border: 1px solid #44475a;
+            padding: 10px 20px;
+        }
+        .table-slide th {
+            background-color: #44475a;
+        }
+    </style>
+</head>
+<body>
+    <div class="reveal">
+        <div class="slides">
+
+            <!-- Slide 1 -->
+            <section>
+                <h1>OrbitSense</h1>
+                <h3>Intelligent Blast Radius & Impact Analysis</h3>
+                <p><em>Know the full impact of every code change before you merge.</em></p>
+            </section>
+
+            <!-- Slide 2 -->
+            <section>
+                <h2>The Problem</h2>
+                <blockquote style="font-size: 1.2em; font-style: italic; border-left: 4px solid #ff79c6; padding-left: 20px; text-align: left;">
+                    "I merged a change to a shared utility. Now 3 microservices are down in production."
+                </blockquote>
+                <ul style="text-align: left; margin-top: 20px;">
+                    <li>Developers make changes without understanding the full downstream blast radius.</li>
+                    <li>Manually tracing code and checking dependency trees is painful, especially in microservices.</li>
+                    <li><span class="highlight">Key Questions Unanswered:</span> Which services depend on this? Are tests missing? Is this a security-sensitive path?</li>
+                </ul>
+            </section>
+
+            <!-- Slide 3 -->
+            <section>
+                <h2>The Solution</h2>
+                <h4>Enter <span class="highlight">OrbitSense</span></h4>
+                <p>An automated blast radius analysis agent leveraging GitLab Orbit.</p>
+                <ul style="text-align: left;">
+                    <li><strong>Parse:</strong> Extracts changed entities from MRs.</li>
+                    <li><strong>Traverse:</strong> Multi-hop queries through Orbit's knowledge graph.</li>
+                    <li><strong>Analyze:</strong> Weighted risk scoring across 5 dimensions.</li>
+                    <li><strong>Report:</strong> Visual impact reports directly in the MR.</li>
+                </ul>
+            </section>
+
+            <!-- Slide 4 -->
+            <section>
+                <h2>How It Works (The Engine)</h2>
+                <p><strong>Powered by GitLab Duo Agent Platform + GitLab Orbit</strong></p>
+                <ul style="text-align: left;">
+                    <li>Uses specialized AI agents working together in a flow.</li>
+                    <li>Graph traversals go 3+ hops deep to find non-obvious dependencies that grep would miss.</li>
+                    <li>Detects security paths (auth, payments) and calculates test coverage gaps automatically.</li>
+                </ul>
+            </section>
+
+            <!-- Slide 5 -->
+            <section class="table-slide">
+                <h2>The Value Proposition</h2>
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Before</th>
+                            <th>After (With OrbitSense)</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td>Manual code tracing</td>
+                            <td>Automated graph traversal</td>
+                        </tr>
+                        <tr>
+                            <td>Production failures</td>
+                            <td>Risk assessment before merge</td>
+                        </tr>
+                        <tr>
+                            <td>Invisible cross-service impact</td>
+                            <td>All affected services flagged</td>
+                        </tr>
+                    </tbody>
+                </table>
+                <p style="margin-top: 30px;"><strong>Impact:</strong> Faster code reviews, fewer production incidents, more confident developers.</p>
+            </section>
+
+            <!-- Slide 6 -->
+            <section>
+                <h2>Demo Time</h2>
+                <ul style="text-align: left;">
+                    <li>Interactive dependency graph</li>
+                    <li>Risk Score calculation (High/Medium/Low)</li>
+                    <li>Automated MR comment with Mermaid graphs</li>
+                </ul>
+                <p><em>(Switch to Live Dashboard / MR Integration)</em></p>
+            </section>
+
+            <!-- Slide 7 -->
+            <section>
+                <h2>What's Next?</h2>
+                <h4>The Future of OrbitSense</h4>
+                <ul style="text-align: left;">
+                    <li>Automated CI/CD gating based on risk score.</li>
+                    <li>Historical trend analysis per project.</li>
+                    <li>Team-level dashboards for engineering managers.</li>
+                    <li>Expansion to custom risk thresholds.</li>
+                </ul>
+            </section>
+
+            <!-- Slide 8 -->
+            <section>
+                <h2>Thank You</h2>
+                <p>Built for the <strong>GitLab Transcend Hackathon 2026</strong></p>
+                <p><em>Code with confidence.</em></p>
+            </section>
+
+        </div>
+    </div>
+
+    <!-- Reveal.js Scripts -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/reveal.js/4.3.1/reveal.min.js"></script>
+    <script>
+        Reveal.initialize({
+            hash: true,
+            transition: 'slide',
+            backgroundTransition: 'fade'
+        });
+    </script>
+</body>
+</html>

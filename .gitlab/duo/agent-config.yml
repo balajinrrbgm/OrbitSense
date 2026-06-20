@@ -1,0 +1,40 @@
+# Agent Configuration for OrbitSense
+# GitLab Duo Agent Platform
+
+agent:
+  name: orbitsense
+  description: "Intelligent blast radius & impact analysis using GitLab Orbit"
+
+  # Execution environment
+  execution:
+    image: "python:3.12-slim"
+    timeout: 300  # 5 minutes max per execution
+    retry:
+      max_attempts: 2
+      delay_seconds: 10
+
+  # Tool access permissions
+  tools:
+    - name: gitlab_api
+      description: "Access GitLab REST API for MR diffs and comments"
+      permissions:
+        - read_api
+        - write_notes
+    - name: orbit_query
+      description: "Query GitLab Orbit knowledge graph"
+      permissions:
+        - read_orbit
+    - name: orbit_schema
+      description: "Retrieve Orbit graph schema/ontology"
+      permissions:
+        - read_orbit
+
+  # Resource limits
+  resources:
+    memory: "512Mi"
+    cpu: "500m"
+
+  # Logging configuration
+  logging:
+    level: info
+    format: structured

@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>OrbitSense Architecture Diagram</title>
+    <style>
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            background-color: #1e1e2e;
+            color: #f8f8f2;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 40px;
+            margin: 0;
+            min-height: 100vh;
+        }
+        h1 {
+            color: #ffb86c;
+            margin-bottom: 20px;
+        }
+        .diagram-container {
+            background-color: #282a36;
+            padding: 30px;
+            border-radius: 12px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+            max-width: 900px;
+            width: 100%;
+            overflow-x: auto;
+        }
+    </style>
+</head>
+<body>
+    <h1>OrbitSense Architecture</h1>
+    
+    <div class="diagram-container">
+        <!-- The Mermaid script will render the SVG inside this div automatically -->
+        <div class="mermaid">
+            graph TD
+                A[Merge Request Created/Updated] -->|Trigger| B[GitLab Duo Agent Platform]
+                
+                subgraph "OrbitSense Agent Workflow"
+                    B --> C[Diff Parser Agent]
+                    C -->|Extracts changed functions/classes| D[Orbit Blast Radius Agent]
+                    
+                    D <-->|Queries Graph Schema & Traversal| E[(GitLab Orbit Knowledge Graph)]
+                    
+                    D -->|Passes Downstream Dependents| F[Impact Analysis Agent]
+                    
+                    F -->|Risk Scoring Algorithm| G[Report Generator Agent]
+                end
+                
+                G -->|Posts Comment with Mermaid Diagrams| H[Merge Request Note]
+                
+                classDef default fill:#44475a,stroke:#6272a4,stroke-width:2px,color:#f8f8f2;
+                classDef subgraph_style fill:#282a36,stroke:#ff79c6,stroke-width:2px,stroke-dasharray: 5 5;
+                class A,B,C,D,E,F,G,H default;
+                style OrbitSense Agent Workflow fill:#1e1e2e,stroke:#ffb86c,stroke-width:2px;
+        </div>
+    </div>
+
+    <!-- Mermaid.js to convert text to SVG -->
+    <script type="module">
+        import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.esm.min.mjs';
+        mermaid.initialize({ 
+            startOnLoad: true,
+            theme: 'dark'
+        });
+    </script>
+</body>
+</html>

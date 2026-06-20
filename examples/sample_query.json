@@ -1,0 +1,59 @@
+{
+  "description": "Find all callers of the 'authenticate' function in user_service.rb, up to 3 hops deep",
+  "query": {
+    "query_type": "traversal",
+    "start_node": {
+      "type": "Definition",
+      "filters": {
+        "name": "authenticate",
+        "file_path": "app/services/user_service.rb"
+      }
+    },
+    "traversal": {
+      "direction": "incoming",
+      "relationship_types": ["CALLS", "IMPORTS"],
+      "max_depth": 3
+    },
+    "return_fields": ["name", "file_path", "type", "project"]
+  },
+  "expected_result": {
+    "nodes": [
+      {
+        "name": "authenticate",
+        "type": "method",
+        "file_path": "app/services/user_service.rb",
+        "project": "auth-service",
+        "depth": 0
+      },
+      {
+        "name": "create",
+        "type": "method",
+        "file_path": "app/controllers/sessions_controller.rb",
+        "project": "auth-service",
+        "depth": 1
+      },
+      {
+        "name": "verify_token",
+        "type": "function",
+        "file_path": "lib/middleware/auth_middleware.rb",
+        "project": "api-gateway",
+        "depth": 2
+      },
+      {
+        "name": "before_action",
+        "type": "method",
+        "file_path": "app/controllers/application_controller.rb",
+        "project": "api-gateway",
+        "depth": 3
+      }
+    ],
+    "edges": [
+      { "source": "create", "target": "authenticate", "relationship": "CALLS", "depth": 1 },
+      { "source": "verify_token", "target": "authenticate", "relationship": "CALLS", "depth": 2 },
+      { "source": "before_action", "target": "verify_token", "relationship": "CALLS", "depth": 3 }
+    ],
+    "total_nodes": 4,
+    "total_edges": 3,
+    "max_depth_reached": 3
+  }
+}
